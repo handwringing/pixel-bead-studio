@@ -19,6 +19,7 @@ export function mapper(colors) {
       const dist=v.reduce((s,x,i)=>s+(x-c[i])**2,0);
       if(dist<d){best=code;d=dist;}
     }
+    if(cache.size>=32768)cache.clear();
     cache.set(hex,best);return best;
   };
 }
@@ -28,13 +29,16 @@ export function rgbaCells(bytes) {
   for(let i=0;i<bytes.length;i+=4)cells.push(bytes[i+3]<128?null:hexColor(bytes[i],bytes[i+1],bytes[i+2]));
   return cells;
 }
+const paletteMappers=new WeakMap();
 export function freeze(p, palette) {
   if(!Number.isInteger(p.w)||!Number.isInteger(p.h)||p.w<1||p.h<1||p.w>120||p.h>120||p.cells.length!==p.w*p.h)
     throw Error('无效网格');
   if(p.cells.some(c=>c!==null&&!/^#[0-9a-f]{6}$/i.test(c)))throw Error('无效颜色');
   const colors=palette.colors.map(({code,hex})=>({code,hex}));
   const codes=new Set(colors.map(c=>c.code));
-  const map=mapper(colors), grid=p.cells.map((c,i)=>{
+  let map=paletteMappers.get(palette);
+  if(!map){map=mapper(colors);paletteMappers.set(palette,map);}
+  const grid=p.cells.map((c,i)=>{
     const v=Object.hasOwn(p.overrides,i)?p.overrides[i]:map(c);
     if(v!==null&&!codes.has(v))throw Error('未知豆号');
     return v;
